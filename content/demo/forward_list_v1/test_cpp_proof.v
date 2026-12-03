@@ -49,8 +49,14 @@ NES.Begin std.forward_list.
       `own` is a snapshot of the list model at the time that the iterator was created.
      `b = true` means that this iterator is not at the end.
   |*)
+  (*| The pointer field of the iterator, and its type. |*)
+  Notation itPtrN := (itN .:: Nid "__ptr_").
+  Notation itPtrT :=
+    (Tptr (Tnamed "std::__1::__forward_begin_node<std::__1::__forward_list_node<int, void*>*>"%cpp_name)).
+
   sl.lock Definition itR `{Σ : cpp_logic, σ : genv}
       (own : option (ptr * cQp.t * list Z)) q (b : bool): Rep :=
+    _field itPtrN |-> anyR itPtrT q **
     structR itN q.
   #[only(type_ptr,cfracsplittable)] derive itR.
 
@@ -63,6 +69,27 @@ NES.Begin std.forward_list.
 
     #[global] Instance itR_learn
       : Cbn (Learn (learn_eq ==> any ==> learn_eq ==> learn_hints.fin) itR) := ltac:(solve_learnable).
+
+    (*| `begin()` returns the iterator by value, and C++ lets the implementation
+        return it in a temporary and copy it ([class.temporary]/3). `itR` does
+        not refer to the address of the iterator, so the copy is described by
+        the same `itR`. |*)
+    #[global] Instance itR_relocatable own q b :
+      cQp.frac q = 1%Qp -> Relocatable (itR own q b) (Tnamed itN).
+    Proof using MOD.
+      intros Hq src dst. destruct q as [c f]; simpl in Hq; subst f.
+      pose proof (glob_def_genv_compat_struct (Hσ:=MOD) (gn:=itN) _ ltac:(reflexivity)) as Hs.
+      rewrite itR.unlock !_at_sep !_at_offsetR.
+      iIntros "[P S]".
+      iEval (rewrite (anyR_tptstoR_val itPtrT) // /= qualify_mut _at_exists) in "P".
+      iDestruct "P" as (v) "P". iEval (rewrite qualify_mut) in "P".
+      iExists c, (OVagg [OVscalar v]).
+      rewrite (valR_struct _ _ _ _ Hs) //= !_at_sep !_at_offsetR
+        (valR_scalar _ itPtrT itPtrT) // !_at_emp.
+      iSplitL "P S".
+      { iFrame "S". iSplit; last done. by rewrite -tptsto_fuzzyR_intro. }
+      iIntros "((P & _) & S)". iFrame "S". by rewrite -(anyR_tptsto_fuzzyR_val_2 _ _ v).
+    Qed.
 
     cpp.spec "std::forward_list<int, std::allocator<int>>::forward_list()"
         as ctor_spec with
