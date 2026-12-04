@@ -49,8 +49,14 @@ NES.Begin std.forward_list.
       `own` is a snapshot of the list model at the time that the iterator was created.
      `b = true` means that this iterator is not at the end.
   |*)
+  (*| The pointer field of the iterator, and its type. |*)
+  Notation itPtrN := (itN .:: Nid "__ptr_").
+  Notation itPtrT :=
+    (Tptr (Tnamed "std::__1::__forward_begin_node<std::__1::__forward_list_node<int, void*>*>"%cpp_name)).
+
   sl.lock Definition itR `{Σ : cpp_logic, σ : genv}
       (own : option (ptr * cQp.t * list Z)) q (b : bool): Rep :=
+    _field itPtrN |-> anyR itPtrT q **
     structR itN q.
   #[only(type_ptr,cfracsplittable)] derive itR.
 
@@ -63,6 +69,7 @@ NES.Begin std.forward_list.
 
     #[global] Instance itR_learn
       : Cbn (Learn (learn_eq ==> any ==> learn_eq ==> learn_hints.fin) itR) := ltac:(solve_learnable).
+
 
     cpp.spec "std::forward_list<int, std::allocator<int>>::forward_list()"
         as ctor_spec with
