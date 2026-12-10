@@ -16,7 +16,7 @@
   _ : this
       |-> svalid_members "Point"
             [(Nid "x", "int"%cpp_type); (Nid "y", "int"%cpp_type)]
-  _ : type_ptr "Point" this
+  _ : this |-> type_ptrR "Point"
   --------------------------------------□
   _ : this ,, o_field σ "Point::x" |-> uninitR "int" 1$m
   _ : this ,, o_field σ "Point::y" |-> uninitR "int" 1$m

@@ -1,7 +1,7 @@
 (*|
 Sometimes, a proof will get stuck because the automation
 can not prove the a reference is valid. In these cases,
-the proof usually gets stuck on a `reference_to<ty> p` obligation.
+the proof usually gets stuck on a `p |-> reference_toR ty` obligation.
 
 A contrived program that exhibits this behavior is:
 
@@ -47,7 +47,7 @@ Proof.
 ```coq
   _ : c_addr |-> CR q
   --------------------------------------∗
-  reference_to "C" c_addr ∗
+  c_addr |-> reference_toR "C" ∗
   (r_addr |-> refR<"C"> 1$m c_addr -∗
    interp source 1
      (wp_decls source [region: "r" @ r_addr; "c" @ c_addr; return {?: "void"}] []
@@ -57,7 +57,7 @@ Proof.
                   (Kcleanup source [] (Kreturn (λ v : ptr, ▷ _PostPred_ v)))))))
 ```
 
-The automation is stuck verifying this goal because it can not prove the `reference_to "C" c_addr` obligation.
+The automation is stuck verifying this goal because it can not prove the `c_addr |-> reference_toR "C"` obligation.
 
 ## Solution: Add a Hint
 
@@ -74,7 +74,7 @@ because the automation can infer the type `C` from `CR`'s definition.
 (*@HIDE@*)
 
 (*|
-Consult [`reference_to` and `type_ptr` here]() for more information about this
+Consult [`reference_toR` and `type_ptrR` here]() for more information about this
 concept.
 |*)
   Qed.
