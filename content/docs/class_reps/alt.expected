@@ -12,7 +12,7 @@
   _x_0 : valid<"void"> Vvoid
   ============================
   _ : denoteModule source
-  _ : valid_ptr this
+  _ : this |-> validR
   _ : this
       |-> svalid_members "Point"
             [(Nid "x", "int"%cpp_type); (Nid "y", "int"%cpp_type)]
