@@ -141,7 +141,7 @@ Section with_cpp.
   ).
 
   Lemma add_mem_ok : verify[main_cpp.source] add_mem_spec.
-  Proof. verify_spec; go. Qed.
+  Proof using MOD. verify_spec; go. Qed.
 
   cpp.spec "swap(unsigned int*, unsigned int*)" as swap_spec with (
     \arg{p} "p" (Vptr p)
