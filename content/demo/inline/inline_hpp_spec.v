@@ -60,6 +60,32 @@ Section with_Σ.
   cpp.spec "C::C()" inline.
   cpp.spec "C::~C()" inline.
 
+  (*| The C++ ABI passes `C` in registers. Thus a function that returns
+  a `C`, such as `inline_I()`, can copy the result through a temporary
+  with the move constructor of `C` ([class.temporary]/3). We inline
+  this constructor too. |*)
+  cpp.spec "C::C(C&&)" inline.
+
+  (*| The `NrvoMove` instance tells the automation that this copy gives
+  `CR` to the new object, keeps `CR` at the old object, and that the
+  destruction of the old object does nothing. With it, a copy through a
+  temporary does not split the proof in two cases. The two `emp` are the
+  specifications of the inlined constructor and destructor. |*)
+  (*| We state the instance on a translation unit that has only the move
+  constructor and the destructor of `C`. Thus it applies in each
+  translation unit that contains them, also in the minimized units that
+  `verify[...]` uses. |*)
+  Definition C_nrvo_tu : translation_unit :=
+    vm_computed_minimized inline_hpp.source ["C::C(C&&)"; "C::~C()"]%cpp_name.
+
+  #[global] Instance C_nrvo_move :
+    NrvoMove C_nrvo_tu (Tnamed "C") "C::C(C&&)" (Tnamed "C")
+      emp emp (fun _ : unit => CR) (fun _ : unit => CR).
+  Proof using MOD.
+    #[local] Hint Opaque _local : sl_opacity.
+    split; intros; go.
+  Qed.
+
   (* Tip: When function names include a <<* )>>, it can be useful to
      put a space between then to distinguish them from end-of-comments markers.
    *)
