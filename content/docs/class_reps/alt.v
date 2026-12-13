@@ -6,8 +6,6 @@ Require Import skylabs.lang.cpp.parser.plugin.cpp2v.
 Implicit Type (σ : genv).
 (*@END-HIDE@*)
 
-NES.Begin Point.
-
 (*|
 ## Class Representation predicates
 
@@ -20,6 +18,8 @@ cpp.prog source prog cpp:{{
     int y;
   };
 }}.
+
+NES.Begin Point.
 
 (*|
 Just like `intR` defines the memory representation for the type `int`,
