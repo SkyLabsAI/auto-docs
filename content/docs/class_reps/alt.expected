@@ -4,14 +4,14 @@
   _Σ : gFunctors
   Σ : cpp_logic thread_info _Σ
   σ : genv
-  _H_ : source ⊧ σ
+  _H_ : vm_computed_minimized_translation_unit ⊧ σ
   _PostPred_ : ptr → mpred
   this : ptr
   PostCond : PostCondition
   GUARDS : GWs.GUARDS
   _x_0 : valid<"void"> Vvoid
   ============================
-  _ : denoteModule source
+  _ : denoteModule vm_computed_minimized_translation_unit
   _ : valid_ptr this
   _ : this
       |-> svalid_members "Point"

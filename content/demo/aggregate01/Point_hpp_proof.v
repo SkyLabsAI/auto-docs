@@ -47,15 +47,15 @@ Section with_Σ.
   Lemma mdist_ok : verify[ Point_hpp.source ] mdist_spec.
   Proof. verify_spec; go. Qed.
 
-  Definition mdist_link := [LINK] mdist_ok.
+  Definition mdist_link := [LINK Point_hpp.source] mdist_ok.
   #[local] Hint Resolve mdist_link : sl_opacity.
-  Definition getX_link := [LINK] getX_ok.
+  Definition getX_link := [LINK Point_hpp.source] getX_ok.
   #[local] Hint Resolve getX_link : sl_opacity.
-  Definition getY_link := [LINK] getY_ok.
+  Definition getY_link := [LINK Point_hpp.source] getY_ok.
   #[local] Hint Resolve getY_link : sl_opacity.
-  Definition ctor_link := [LINK] ctor_ok.
+  Definition ctor_link := [LINK Point_hpp.source] ctor_ok.
   #[local] Hint Resolve ctor_link : sl_opacity.
-  Definition dtor_link := [LINK] dtor_ok.
+  Definition dtor_link := [LINK Point_hpp.source] dtor_ok.
   #[local] Hint Resolve dtor_link : sl_opacity.
 
   (* soundness of the specification *)
