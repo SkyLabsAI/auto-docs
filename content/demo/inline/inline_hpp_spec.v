@@ -60,6 +60,41 @@ Section with_Σ.
   cpp.spec "C::C()" inline.
   cpp.spec "C::~C()" inline.
 
+  (*| The C++ ABI passes `C` in registers. Thus a function that returns
+  a `C`, such as `inline_I()`, can copy the result through a temporary
+  with the move constructor of `C` ([class.temporary]/3). We do not
+  inline the move constructor: we give it a specification and verify
+  it against its body. |*)
+  cpp.spec "C::C(C&&)" as C_move_spec with
+    (\this this
+     \arg{psrc} "" (Vptr psrc)
+     \prepost psrc |-> CR
+     \post this |-> CR).
+
+  Lemma C_move_ok : verify[inline_hpp.source] C_move_spec.
+  Proof using MOD. verify_spec; go. Qed.
+
+  (*| The `NrvoMove` instance tells the automation that this copy gives
+  `CR` to the new object, keeps `CR` at the old object, and that the
+  destruction of the old object does nothing. With it, a copy through a
+  temporary does not split the proof in two cases. |*)
+  (*| We state the instance on a translation unit that has only the move
+  constructor and the destructor of `C`. Thus it applies in each
+  translation unit that contains them, also in the minimized units that
+  `verify[...]` uses. |*)
+  Definition C_nrvo_tu : translation_unit :=
+    vm_computed_minimized inline_hpp.source ["C::C(C&&)"; "C::~C()"]%cpp_name.
+
+  #[global] Instance C_nrvo_move :
+    NrvoMove C_nrvo_tu (Tnamed "C") "C::C(C&&)" (Tnamed "C")
+      C_move_spec emp (fun _ : unit => CR) (fun _ : unit => CR).
+  Proof using MOD.
+    #[local] Hint Opaque _local : sl_opacity.
+    split.
+    - intros ρ x p []. go.
+    - intros [] p Q. rewrite -(interp_elim_delete _ None). go.
+  Qed.
+
   (* Tip: When function names include a <<* )>>, it can be useful to
      put a space between then to distinguish them from end-of-comments markers.
    *)
@@ -70,7 +105,13 @@ Section with_Σ.
 
   Lemma test_ok : denoteModule inline_hpp.source |-- test_spec.
   Proof using MOD.
-    verify_spec. go with pick_frac.
+    (* The proof uses [C_move_spec], which [C_move_ok] proves. *)
+    iIntros "#M".
+    iDestruct (C_move_ok inline_hpp.source with "M") as "#?".
+    { (* [C_move_ok] holds in each translation unit that contains its
+         minimized unit. *)
+      by apply (bool_decide_unpack _); vm_compute. }
+    iStopProof. verify_spec. go with pick_frac.
   Qed.
 
 End with_Σ.
