@@ -30,6 +30,7 @@ where
   | copyable        (* copy constructor, copy assignment *)
   | movable         (* move constructor, move assignment *)
   | default_specs   (* all supported default methods in the TU, and an abbreviation for the lot *)
+  | nrvo_move       (* an `NrvoMove` instance, for a class passed by temporary *)
 ```
 
 ## Examples
@@ -129,6 +130,25 @@ Record T : Set := Build_T {
 
 In `Module Client`, we use `dataclass[no_register]` to avoid registering the
 to-be-generated definitions with the `dataclass` database for known models.
+
+### Using `nrvo_move`
+For a class that can be passed by temporary (`[class.temporary]/3`), the
+implementation can copy an argument or a result of the class type with the
+move constructor (or the copy constructor). The attribute `nrvo_move` gives
+an `NrvoMove` instance, with which the automation steps over this copy
+without a case split:
+```coq
+Require Import skylabs.auto.cpp.prelude.proof. (* The attribute uses [go]. *)
+
+NES.Begin S.
+  cpp.class "S" prefix "" from source dataclass { default_specs ; nrvo_move }.
+NES.End S.
+```
+The instance uses the default specifications of the constructor and of the
+destructor, and the attribute makes them if they do not exist. The
+attribute does nothing for a class that is not passed by temporary. See
+`skylabs.auto.cpp.elpi.nrvo_move` for the details and for the command
+`cpp.nrvo_move`, which makes the same instance outside of `cpp.class`.
 
 ### Using existing handwritten model and predicate
 ```coq
