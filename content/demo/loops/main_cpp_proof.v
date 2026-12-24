@@ -30,7 +30,7 @@ Section with_cpp.
 
   Lemma while_loop_ok_inv : verify[main_cpp.source] "while_loop()".
   Proof using MOD.
-    verify_spec'; go.
+    verify_spec; go.
     (*| Specify a loop invariant which holds immediately *before* the
        loop test is evaluated. |*)
     wp_while (fun ρ =>
@@ -47,7 +47,7 @@ Section with_cpp.
 
   Lemma while_loop_ok_prepost : verify[main_cpp.source] "while_loop()".
   Proof using MOD.
-    verify_spec'; go.
+    verify_spec; go.
     (*| Specify a loop invariant which holds immediately *before* the
        loop test is evaluated. |*)
     wp_while (fun ρ =>
@@ -66,7 +66,7 @@ Section with_cpp.
 
   Lemma while_decl_loop_ok_inv : verify[main_cpp.source] "while_decl_loop()".
   Proof using MOD.
-    verify_spec'; go.
+    verify_spec; go.
     (*| Specify a loop invariant which holds immediately *before* the
        variable is declared.
        This is necessary because the variable is declared at the beginning
@@ -79,7 +79,7 @@ Section with_cpp.
 
   Lemma while_decl_loop_ok_prepost : verify[main_cpp.source] "while_loop()".
   Proof using MOD.
-    verify_spec'; go.
+    verify_spec; go.
     (*| Specify a loop invariant which holds immediately *before* the
        variable is declared.
        This is necessary because the variable is declared at the beginning
@@ -99,7 +99,7 @@ Section with_cpp.
 
   Lemma do_while_loop_ok_inv : verify[main_cpp.source] "do_while_loop()".
   Proof using MOD.
-    verify_spec'; go.
+    verify_spec; go.
     (*| Specify a loop invariant which holds immediately *before* the
         loop test is evaluated |*)
     wp_do_while (fun ρ =>
@@ -110,7 +110,7 @@ Section with_cpp.
 
   Lemma do_while_loop_ok_prepost : verify[main_cpp.source] "do_while_loop()".
   Proof using MOD.
-    verify_spec'; go.
+    verify_spec; go.
     (*| Specify a loop invariant which holds immediately *before* the
         loop test is evaluated |*)
     wp_do_while (fun ρ =>
@@ -130,7 +130,7 @@ Section with_cpp.
 
   Lemma for_loop_ok_inv : verify[main_cpp.source] "for_loop()".
   Proof using MOD.
-    verify_spec'; go.
+    verify_spec; go.
     (*| Specify a loop invariant which holds immediately *before* the
         loop test is evaluated |*)
     wp_for (fun ρ =>
