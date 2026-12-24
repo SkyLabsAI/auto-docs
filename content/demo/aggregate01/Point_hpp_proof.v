@@ -39,10 +39,10 @@ Section with_Σ.
   Proof. verify_spec; go. Qed.
 
   Lemma getX_ok : verify[ Point_hpp.source ] getX_spec.
-  Proof. verify_spec'; rewrite /PointR; go. Qed.
+  Proof. verify_spec; rewrite /PointR; go. Qed.
 
   Lemma getY_ok : verify[ Point_hpp.source ] getY_spec.
-  Proof. verify_spec'; rewrite /PointR; go. Qed.
+  Proof. verify_spec; rewrite /PointR; go. Qed.
 
   Lemma mdist_ok : verify[ Point_hpp.source ] mdist_spec.
   Proof. verify_spec; go. Qed.
