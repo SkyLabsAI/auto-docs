@@ -5,6 +5,7 @@
  * See the LICENSE-BedRock file in the repository root for details.
  *)
 Require Import skylabs.auto.cpp.proof.
+Require Import skylabs.auto.cpp.elpi.nrvo_move.
 Require Import skylabs.cpp.demo.data_class.main_cpp.
 
 (*| In many cases, our `class`es (especially `struct`) contain no real
@@ -12,6 +13,12 @@ Require Import skylabs.cpp.demo.data_class.main_cpp.
 
    These "data classes" can be specified automatically using
    `cpp.class`.
+
+   The C++ ABI passes a small class such as `two_ints` in registers.
+   Thus the implementation can copy a returned `two_ints` through a
+   temporary ([class.temporary]/3). The attribute `nrvo_move` proves
+   this copy once, so that the proof of a function that returns the
+   class does not split in cases.
 |*)
 
 Import wp_path.WpPrimRSep.
@@ -24,7 +31,8 @@ Module two_ints.
     dataclass
     { copyable
     ; movable
-    ; defaultable }.
+    ; defaultable
+    ; nrvo_move }.
 End two_ints.
 
 (*| Using the generated [Rep] predicate, specifications, and proofs,
