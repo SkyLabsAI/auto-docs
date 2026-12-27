@@ -147,8 +147,18 @@ A class with virtual bases has two kinds of representation predicates (see
 
 The _pre-Rep_ `C_preR mdc` describes the non-virtual part of `C`: its
 `structR`, its identity token `derivationR`, its fields and its non-virtual
-bases. A base subobject of type `C` owns only this part. The argument `mdc`
-is the path from the most-derived class to `C`, without `C`.
+bases. A base subobject of type `C` owns only this part.
+
+The argument `mdc` is the path from the most-derived class to `C`, without
+`C`. Thus the identity path of the `C` object is `mdc ++ ["C"]`. For a
+complete `iostream` object at `s`:
+
+- the `iostream` object has `mdc = []` and the path `["iostream"]`;
+- its `ostream` base subobject, at `s ,, _base "iostream" "ostream"`, has
+  `mdc = ["iostream"]` and the path `["iostream"; "ostream"]`;
+- its virtual base `basic_ios` has `mdc = ["iostream"]` and the path
+  `["iostream"; "basic_ios"]`. The path of a virtual base starts at the
+  most-derived class, also when we get to the virtual base through `ostream`.
 |*)
 
 (*|
@@ -201,42 +211,46 @@ Definition iostream_preR `{Σ : cpp_logic} {σ : genv}
 #[only(type_ptr,cfracsplittable,lazy_unfold)] derive iostream_preR.
 
 (*|
-The _full Rep_ `CR` describes a complete object of class `C`. For a class
-without virtual bases, it is the pre-Rep with `mdc = []`, because `C` is the
-most-derived class. We write it as an abbreviation, so the automation sees
-the pre-Rep.
+A function that takes a reference to `C` works on a `C` object, and also on
+the `C` subobject of an object of a class derived from `C`. Thus its
+specification needs a Rep for `C` _and its descendants_: `CR mdc` has the
+same `mdc` as the pre-Rep.
+
+For a class without virtual bases, `CR mdc` is the pre-Rep.
+
+For a class with virtual bases, `CR mdc` adds each virtual base, with
+`vbaseR`. The most-derived class is the first class of `mdc`, or `C` if
+`mdc = []`. This is `hd "C" mdc`, so the Rep of the virtual base has the
+`mdc` argument `[hd "C" mdc]`. In the example above, the `ostream`
+subobject has the Rep `ostreamR ["iostream"]`, and its virtual base has the
+`mdc` argument `[hd "ostream" ["iostream"]] = ["iostream"]`.
+
+These Reps are abbreviations. Thus the automation sees the pre-Rep and
+`vbaseR`. It unfolds `vbaseR` at once, and it unfolds the pre-Rep lazily.
 |*)
-Abbreviation ios_baseR q m := (ios_base_preR [] q m) (only parsing).
-Abbreviation basic_iosR q m := (basic_ios_preR [] q m) (only parsing).
+Abbreviation ios_baseR mdc q m := (ios_base_preR mdc q m) (only parsing).
+Abbreviation basic_iosR mdc q m := (basic_ios_preR mdc q m) (only parsing).
+Abbreviation istreamR mdc q m b :=
+  (istream_preR mdc q m **
+   vbaseR "istream" "basic_ios" (basic_ios_preR [hd "istream"%cpp_name mdc] q b))
+  (only parsing).
+Abbreviation ostreamR mdc q m b :=
+  (ostream_preR mdc q m **
+   vbaseR "ostream" "basic_ios" (basic_ios_preR [hd "ostream"%cpp_name mdc] q b))
+  (only parsing).
+Abbreviation iostreamR mdc q m b :=
+  (iostream_preR mdc q m **
+   vbaseR "iostream" "basic_ios" (basic_ios_preR [hd "iostream"%cpp_name mdc] q b))
+  (only parsing).
 
 (*|
-For a class with virtual bases, the full Rep has:
-
-- the pre-Rep with `mdc = []`;
-- `completeR "C" q`, which tells that the object is a complete `C`, not a
-  base subobject of a larger object;
-- each virtual base, once, with `vbaseR`. The identity path of the virtual
-  base starts at the most-derived class, for example
-  `["iostream"; "basic_ios"]`.
-
+These Reps do not tell that the object is complete. `completeR "C" q` tells
+that the object is a complete `C`, not a base subobject of a larger object.
 The construction of a complete object gives `completeR`, and its destruction
 takes it. The destruction happens at the end of the scope of a variable, at
-`delete`, or at an explicit destructor call. Thus a function that destroys
-an object that it gets needs `completeR`.
-
-These full Reps are abbreviations too. Thus the automation sees the pre-Rep,
-`completeR` and `vbaseR`. It unfolds `vbaseR` at once, and it unfolds the
-pre-Rep lazily.
+`delete`, or at an explicit destructor call. Thus only a function that
+destroys an object that it gets needs `completeR`.
 |*)
-Abbreviation istreamR q m b :=
-  (istream_preR [] q m ** completeR "istream" q **
-   vbaseR "istream" "basic_ios" (basic_ios_preR ["istream"]%cpp_name q b)) (only parsing).
-Abbreviation ostreamR q m b :=
-  (ostream_preR [] q m ** completeR "ostream" q **
-   vbaseR "ostream" "basic_ios" (basic_ios_preR ["ostream"]%cpp_name q b)) (only parsing).
-Abbreviation iostreamR q m b :=
-  (iostream_preR [] q m ** completeR "iostream" q **
-   vbaseR "iostream" "basic_ios" (basic_ios_preR ["iostream"]%cpp_name q b)) (only parsing).
 
 (*|
 `heap_token` is the right to `delete` an object: the token of the `new`
@@ -273,15 +287,15 @@ function call, it takes the model from the predicate in the context.
 The classes without virtual bases have the usual specifications.
 |*)
   cpp.spec "ios_base::ios_base()" as ios_base_ctor with
-    (\this this \post this |-> ios_baseR 1$m {| ios_base.flags_ := 0 |}).
+    (\this this \post this |-> ios_baseR [] 1$m {| ios_base.flags_ := 0 |}).
   cpp.spec "ios_base::~ios_base()" as ios_base_dtor with
-    (\this this \pre{m} this |-> ios_baseR 1$m m \post emp).
+    (\this this \pre{m} this |-> ios_baseR [] 1$m m \post emp).
   cpp.spec "basic_ios::basic_ios()" as basic_ios_ctor with
     (\this this
-     \post this |-> basic_iosR 1$m
+     \post this |-> basic_iosR [] 1$m
        {| basic_ios.flags_ := 0; basic_ios.state_ := 0 |}).
   cpp.spec "basic_ios::~basic_ios()" as basic_ios_dtor with
-    (\this this \pre{m} this |-> basic_iosR 1$m m \post emp).
+    (\this this \pre{m} this |-> basic_iosR [] 1$m m \post emp).
 
   Lemma ios_base_ctor_ok : denoteModule source |-- ios_base_ctor.
   Proof using MOD. verify_spec'. go. Qed.
@@ -302,10 +316,10 @@ virtual base with `vbase_ptr`.
 
 When a constructor or a destructor starts and when it returns, the virtual
 base has its own identity, with the path `["basic_ios"]`. Thus its Rep is
-`basic_iosR`, which its own constructor gives (see "Virtual bases at
+`basic_iosR []`, which its own constructor gives (see "Virtual bases at
 constructor and destructor boundaries" in `identity.v` in BRiCk). Right
 after the constructor of a complete `iostream` returns, the path changes to
-`["iostream"; "basic_ios"]`, as in `iostreamR`. Right before the destructor
+`["iostream"; "basic_ios"]`, as in `iostreamR []`. Right before the destructor
 of a complete `iostream` starts, the path changes back.
 
 These constructors and destructors do not change the virtual base, so their
@@ -316,35 +330,35 @@ subobject of a larger object.
   cpp.spec "istream::istream()" as istream_ctor with
     (\this this
      \prepost{pvb} vbase_ptr "istream" "basic_ios" this pvb
-     \prepost{m} pvb |-> basic_iosR 1$m m
+     \prepost{m} pvb |-> basic_iosR [] 1$m m
      \post this |-> istream_preR [] 1$m {| istream.gcount_ := 0 |}).
   cpp.spec "ostream::ostream()" as ostream_ctor with
     (\this this
      \prepost{pvb} vbase_ptr "ostream" "basic_ios" this pvb
-     \prepost{m} pvb |-> basic_iosR 1$m m
+     \prepost{m} pvb |-> basic_iosR [] 1$m m
      \post this |-> ostream_preR [] 1$m {| ostream.written_ := 0 |}).
   cpp.spec "iostream::iostream()" as iostream_ctor with
     (\this this
      \prepost{pvb} vbase_ptr "iostream" "basic_ios" this pvb
-     \prepost{m} pvb |-> basic_iosR 1$m m
+     \prepost{m} pvb |-> basic_iosR [] 1$m m
      \post this |-> iostream_preR [] 1$m
        {| iostream.gcount_ := 0; iostream.written_ := 0 |}).
   cpp.spec "istream::~istream()" as istream_dtor with
     (\this this
      \prepost{pvb} vbase_ptr "istream" "basic_ios" this pvb
-     \prepost{m} pvb |-> basic_iosR 1$m m
+     \prepost{m} pvb |-> basic_iosR [] 1$m m
      \pre{mi} this |-> istream_preR [] 1$m mi
      \post emp).
   cpp.spec "ostream::~ostream()" as ostream_dtor with
     (\this this
      \prepost{pvb} vbase_ptr "ostream" "basic_ios" this pvb
-     \prepost{m} pvb |-> basic_iosR 1$m m
+     \prepost{m} pvb |-> basic_iosR [] 1$m m
      \pre{mo} this |-> ostream_preR [] 1$m mo
      \post emp).
   cpp.spec "iostream::~iostream()" as iostream_dtor with
     (\this this
      \prepost{pvb} vbase_ptr "iostream" "basic_ios" this pvb
-     \prepost{m} pvb |-> basic_iosR 1$m m
+     \prepost{m} pvb |-> basic_iosR [] 1$m m
      \pre{mio} this |-> iostream_preR [] 1$m mio
      \post emp).
 
@@ -440,21 +454,40 @@ and to the identity `R_io`, which the specification takes and gives back.
   Qed.
 
 (*|
-## Functions on a complete object
+## Functions that take a reference
 
-TODO: this code works, but this section is misguided and needs to be reorganized.
+`put_and_state` takes an `ostream&`. It works on an `ostream` object, and on
+the `ostream` subobject of an object of any class derived from `ostream`.
+Thus its specification states `ostreamR mdc` for any `mdc`. The
+conversion to `basic_ios` reads the identity token in the pre-Rep at `o`,
+and `vbaseR` gives the location of the virtual base.
+|*)
+  cpp.spec "put_and_state(ostream&)" as put_and_state_spec with
+    (\arg{o} "o" (Vref o)
+     \pre{mdc m b} o |-> ostreamR mdc 1$m m b
+     \require (m.(ostream.written_) < 2147483647)%Z
+     \post[Vint b.(basic_ios.state_)] o |-> ostreamR mdc 1$m
+       {| ostream.written_ := m.(ostream.written_) + 1 |} b).
 
-`use` takes a complete `iostream`, so its specification states `iostreamR`.
-It calls a member of the virtual base (`s.setstate(4)`), converts `s` to a
-base that has a virtual base (`ostream& o = s`), and makes virtual calls on
-the complete object and through the virtual base. Both virtual calls go to
-`iostream::sync`.
+  Lemma put_and_state_ok : denoteModule source ** put_spec ** rdstate_spec |-- put_and_state_spec.
+  Proof using MOD. verify_spec'. go. Qed.
+
+(*|
+`use` makes virtual calls, and its specification tells their result: both
+calls go to `iostream::sync`. This is true only if the most-derived class is
+`iostream`, because a class derived from `iostream` can override `sync`.
+Thus the specification states `iostreamR []`: `mdc = []` tells that
+`iostream` is the most-derived class. It does not state `completeR`,
+because `use` does not destroy `s`.
+
+`use` also calls a member of the virtual base (`s.setstate(4)`), and converts
+`s` to a base that has a virtual base (`ostream& o = s`).
 |*)
   cpp.spec "use(iostream&)" as use_spec with
     (\arg{s} "s" (Vref s)
-     \pre{m b} s |-> iostreamR 1$m m b
+     \pre{m b} s |-> iostreamR [] 1$m m b
      \require (m.(iostream.written_) < 2147483647)%Z
-     \post[Vint 6] s |-> iostreamR 1$m
+     \post[Vint 6] s |-> iostreamR [] 1$m
        {| iostream.gcount_ := m.(iostream.gcount_); iostream.written_ := m.(iostream.written_) + 1 |}
        {| basic_ios.flags_ := b.(basic_ios.flags_); basic_ios.state_ := 4 |}).
 
@@ -463,29 +496,10 @@ the complete object and through the virtual base. Both virtual calls go to
   Proof using MOD. verify_spec'. go. Qed.
 
 (*|
-`put_and_state` works on an `ostream` subobject of _any_ most-derived
-object: the identity path of `o` is arbitrary, and the specification does
-not state `completeR`. It states the pre-Rep of `ostream` at `o`, and the
-pre-Rep of the virtual base `basic_ios` at its location `pvb`. The
-conversion to `basic_ios` reads the identity token in the pre-Rep at `o`
-and the location `pvb`.
-|*)
-  cpp.spec "put_and_state(ostream&)" as put_and_state_spec with
-    (\arg{o} "o" (Vref o)
-     \prepost{pvb} vbase_ptr "ostream" "basic_ios" o pvb
-     \pre{mdc m} o |-> ostream_preR mdc 1$m m
-     \require (m.(ostream.written_) < 2147483647)%Z
-     \prepost{mdcb qb b} pvb |-> basic_ios_preR mdcb qb b
-     \post[Vint b.(basic_ios.state_)] o |-> ostream_preR mdc 1$m
-       {| ostream.written_ := m.(ostream.written_) + 1 |}).
-
-  Lemma put_and_state_ok : denoteModule source ** put_spec ** rdstate_spec |-- put_and_state_spec.
-  Proof using MOD. verify_spec'. go. Qed.
-
-(*|
 `test` constructs a complete `iostream` in a local variable. The
-construction gives `iostreamR`, with `completeR`. The destruction at the end
-of the block takes `iostreamR` again.
+construction gives `iostreamR []` and `completeR`. The calls to
+`use` and `put_and_state` take and give back parts of `iostreamR`. The
+destruction at the end of the block takes `iostreamR` and `completeR`.
 |*)
   cpp.spec "test()" as test_spec with (\post[Vint 10] emp).
 
@@ -494,9 +508,9 @@ of the block takes `iostreamR` again.
   Proof using MOD. verify_spec'. go. Qed.
 
 (*|
-A complete `istream` has the virtual base `basic_ios` too, so `use_istream`
-states `istreamR`. Here `i.sync()` dispatches through the virtual base, with
-the identity path `["istream"; "basic_ios"]`, to `basic_ios::sync`.
+`use_istream` states `istreamR []` for the same reason as `use`.
+Here `i.sync()` dispatches through the virtual base, with the identity path
+`["istream"; "basic_ios"]`, to `basic_ios::sync`.
 |*)
   cpp.spec "istream::gcount() const" as gcount_spec with
     (\this this
@@ -506,9 +520,9 @@ the identity path `["istream"; "basic_ios"]`, to `basic_ios::sync`.
     (\this this \post[Vint 0] emp).
   cpp.spec "use_istream(istream&)" as use_istream_spec with
     (\arg{i} "i" (Vref i)
-     \pre{m b} i |-> istreamR 1$m m b
+     \pre{m b} i |-> istreamR [] 1$m m b
      \require (m.(istream.gcount_) < 2147483645)%Z
-     \post[Vint (m.(istream.gcount_) + 2)] i |-> istreamR 1$m m
+     \post[Vint (m.(istream.gcount_) + 2)] i |-> istreamR [] 1$m m
        {| basic_ios.flags_ := b.(basic_ios.flags_); basic_ios.state_ := 2 |}).
   cpp.spec "test_istream()" as test_istream_spec with (\post[Vint 2] emp).
 
@@ -553,17 +567,18 @@ x86-64. The example checks it by computation.
 
 (*|
 `make` returns a new complete `iostream`, and `destroy` deletes one. The
-specification of `destroy` needs `iostreamR`, with `completeR`: `delete`
-destroys the complete object and its virtual base.
+specification of `destroy` needs `completeR`: `delete` destroys the complete
+object and its virtual base.
 |*)
   cpp.spec "make()" as make_spec with
-    (\post{p}[Vptr p] p |-> iostreamR 1$m
+    (\post{p}[Vptr p] p |-> iostreamR [] 1$m
        {| iostream.gcount_ := 0; iostream.written_ := 0 |}
        {| basic_ios.flags_ := 0; basic_ios.state_ := 0 |} **
-     p |-> heap_token "iostream" iostream_size).
+     p |-> completeR "iostream" 1$m ** p |-> heap_token "iostream" iostream_size).
   cpp.spec "destroy(iostream*)" as destroy_spec with
     (\arg{p} "p" (Vptr p)
-     \pre{m b} p |-> iostreamR 1$m m b
+     \pre{m b} p |-> iostreamR [] 1$m m b
+     \pre p |-> completeR "iostream" 1$m
      \pre p |-> heap_token "iostream" iostream_size
      \post emp).
 
@@ -586,7 +601,8 @@ which the automation normalizes to `p`.
   cpp.spec "destroy_ostream(ostream*)" as destroy_ostream_spec with
     (\arg{po} "p" (Vptr po)
      \pre{p} [| po = p ,, _base "iostream" "ostream" |]
-     \pre{m b} p |-> iostreamR 1$m m b
+     \pre{m b} p |-> iostreamR [] 1$m m b
+     \pre p |-> completeR "iostream" 1$m
      \pre p |-> heap_token "iostream" iostream_size
      \post emp).
 
