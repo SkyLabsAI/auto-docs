@@ -1,0 +1,10 @@
+---
+title: Classes with Virtual Bases
+tags:
+- learn
+requires: []
+provides:
+- automation
+eleventyNavigation:
+  order: 5
+  parent: classes
