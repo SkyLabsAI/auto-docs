@@ -225,23 +225,36 @@ For a class with virtual bases, `CR mdc` adds each virtual base, with
 subobject has the Rep `ostreamR ["iostream"]`, and its virtual base has the
 `mdc` argument `[hd "ostream" ["iostream"]] = ["iostream"]`.
 
-These Reps are abbreviations. Thus the automation sees the pre-Rep and
-`vbaseR`. It unfolds `vbaseR` at once, and it unfolds the pre-Rep lazily.
+`ios_baseR` and `basic_iosR` are abbreviations for the pre-Reps. The Reps of
+the classes with virtual bases are locked definitions, and `derive` makes
+their hints, as for the pre-Reps. Thus the automation keeps `ostreamR` folded
+until the proof needs a part of it: the pre-Rep, a part of the pre-Rep, or the
+location of the virtual base. When it unfolds `ostreamR`, it unfolds the
+`vbaseR` at once.
 |*)
 Abbreviation ios_baseR mdc q m := (ios_base_preR mdc q m) (only parsing).
 Abbreviation basic_iosR mdc q m := (basic_ios_preR mdc q m) (only parsing).
-Abbreviation istreamR mdc q m b :=
-  (istream_preR mdc q m **
-   vbaseR "istream" "basic_ios" (basic_ios_preR [hd "istream"%cpp_name mdc] q b))
-  (only parsing).
-Abbreviation ostreamR mdc q m b :=
-  (ostream_preR mdc q m **
-   vbaseR "ostream" "basic_ios" (basic_ios_preR [hd "ostream"%cpp_name mdc] q b))
-  (only parsing).
-Abbreviation iostreamR mdc q m b :=
-  (iostream_preR mdc q m **
-   vbaseR "iostream" "basic_ios" (basic_ios_preR [hd "iostream"%cpp_name mdc] q b))
-  (only parsing).
+
+sl.lock
+Definition istreamR `{Σ : cpp_logic} {σ : genv}
+  (mdc : list globname) (q : cQp.t) (m : istream.t) (b : basic_ios.t) : Rep :=
+  istream_preR mdc q m **
+  vbaseR "istream" "basic_ios" (basic_ios_preR [hd "istream"%cpp_name mdc] q b).
+#[only(type_ptr,cfracsplittable,lazy_unfold)] derive istreamR.
+
+sl.lock
+Definition ostreamR `{Σ : cpp_logic} {σ : genv}
+  (mdc : list globname) (q : cQp.t) (m : ostream.t) (b : basic_ios.t) : Rep :=
+  ostream_preR mdc q m **
+  vbaseR "ostream" "basic_ios" (basic_ios_preR [hd "ostream"%cpp_name mdc] q b).
+#[only(type_ptr,cfracsplittable,lazy_unfold)] derive ostreamR.
+
+sl.lock
+Definition iostreamR `{Σ : cpp_logic} {σ : genv}
+  (mdc : list globname) (q : cQp.t) (m : iostream.t) (b : basic_ios.t) : Rep :=
+  iostream_preR mdc q m **
+  vbaseR "iostream" "basic_ios" (basic_ios_preR [hd "iostream"%cpp_name mdc] q b).
+#[only(type_ptr,cfracsplittable,lazy_unfold)] derive iostreamR.
 
 (*|
 These Reps do not tell that the object is complete. `completeR "C" q` tells
@@ -288,6 +301,12 @@ function call, it takes the model from the predicate in the context.
     Cbn (Learn (learn_eq ==> any ==> learn_eq ==> learn_hints.fin) ostream_preR) := ltac:(solve_learnable).
   #[global] Instance iostream_preR_learn :
     Cbn (Learn (learn_eq ==> any ==> learn_eq ==> learn_hints.fin) iostream_preR) := ltac:(solve_learnable).
+  #[global] Instance istreamR_learn :
+    Cbn (Learn (learn_eq ==> any ==> learn_eq ==> learn_eq ==> learn_hints.fin) istreamR) := ltac:(solve_learnable).
+  #[global] Instance ostreamR_learn :
+    Cbn (Learn (learn_eq ==> any ==> learn_eq ==> learn_eq ==> learn_hints.fin) ostreamR) := ltac:(solve_learnable).
+  #[global] Instance iostreamR_learn :
+    Cbn (Learn (learn_eq ==> any ==> learn_eq ==> learn_eq ==> learn_hints.fin) iostreamR) := ltac:(solve_learnable).
 
 (*|
 ## Constructors and destructors
@@ -389,9 +408,9 @@ subobject of a larger object.
 The specification of a member function states the pre-Rep of its class,
 with any `mdc`. Thus it applies to a complete object and to a base subobject
 of any most-derived object. The proofs get the fields from the pre-Rep by
-lazy unfolding. At a call on a complete object, the pre-Rep is a part of the
-full Rep, which is an abbreviation. The pre-Rep of the virtual base comes from
-`vbaseR`, which the automation unfolds at once.
+lazy unfolding. At a call on a complete object, the automation unfolds the
+full Rep, for example `iostreamR`, to get the pre-Rep. The pre-Rep of the
+virtual base comes from `vbaseR` in the full Rep.
 |*)
   cpp.spec "basic_ios::setstate(int)" as setstate_spec with
     (\this this \arg{st} "s" (Vint st)
