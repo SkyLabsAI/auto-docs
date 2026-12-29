@@ -5,6 +5,7 @@
  * See the LICENSE-BedRock file in the repository root for details.
  *)
 Require Import skylabs.auto.cpp.proof.
+Require Import skylabs.auto.cpp.elpi.nrvo_move.
 Require Import skylabs.cpp.demo.inline.inline_hpp.
 
 Import auto_frac.
@@ -66,24 +67,12 @@ Section with_Σ.
   this constructor too. |*)
   cpp.spec "C::C(C&&)" inline.
 
-  (*| The `NrvoMove` instance tells the automation that this copy gives
-  `CR` to the new object, keeps `CR` at the old object, and that the
-  destruction of the old object does nothing. With it, a copy through a
-  temporary does not split the proof in two cases. The two `emp` are the
-  specifications of the inlined constructor and destructor. |*)
-  (*| We state the instance on a translation unit that has only the move
-  constructor and the destructor of `C`. Thus it applies in each
-  translation unit that contains them, also in the minimized units that
-  `verify[...]` uses. |*)
-  Definition C_nrvo_tu : translation_unit :=
-    vm_computed_minimized inline_hpp.source ["C::C(C&&)"; "C::~C()"]%cpp_name.
-
-  #[global] Instance C_nrvo_move :
-    NrvoMove C_nrvo_tu (Tnamed "C") "C::C(C&&)" (Tnamed "C")
-      emp emp (fun _ : unit => CR) (fun _ : unit => CR).
-  Proof using MOD.
-    split; go.
-  Qed.
+  (*| The command `cpp.nrvo_move` proves an `NrvoMove` instance. It tells
+  the automation that this copy gives `CR` to the new object, keeps `CR` at
+  the old object, and that the destruction of the old object does nothing.
+  With it, a copy through a temporary does not split the proof in two
+  cases. |*)
+  cpp.nrvo_move "C" prefix "C_" from inline_hpp.source with (CR).
 
   (* Tip: When function names include a <<* )>>, it can be useful to
      put a space between then to distinguish them from end-of-comments markers.
