@@ -253,15 +253,23 @@ destroys an object that it gets needs `completeR`.
 |*)
 
 (*|
-`heap_token` is the right to `delete` an object: the token of the `new`
-expression, and the right to free its storage (see "Objects on the heap"
-below).
+`heap_objectR "C" sz` is the right to `delete` a complete `C` that a `new`
+expression made. It contains `completeR`, the token of the `new` expression,
+and the right to free the storage, of size `sz` (see "Objects on the heap"
+below). It does not contain the Rep of the object, for example `iostreamR`,
+because most functions take only that Rep. An object that is a local variable
+has `completeR`, but not `heap_objectR`.
+
+The definition states the token and the storage directly, not as a separate
+locked Rep: the automation does not search for them in a folded Rep that is in
+another folded Rep.
 |*)
 sl.lock
-Definition heap_token `{Σ : cpp_logic} {σ : genv} (ty : type) (sz : N) : Rep :=
+Definition heap_objectR `{Σ : cpp_logic} {σ : genv} (cls : globname) (sz : N) : Rep :=
+  completeR cls 1$m **
   Exists storage : ptr,
-    new_token.R 1 (new_token.mk ty storage 0) ** pureR (storage |-> allocatedR sz).
-#[only(lazy_unfold)] derive heap_token.
+    new_token.R 1 (new_token.mk (Tnamed cls) storage 0) ** pureR (storage |-> allocatedR sz).
+#[only(lazy_unfold)] derive heap_objectR.
 
 Section with_cpp.
   Context `{Σ : cpp_logic} `{MOD : source ⊧ σ}.
@@ -567,19 +575,18 @@ x86-64. The example checks it by computation.
 
 (*|
 `make` returns a new complete `iostream`, and `destroy` deletes one. The
-specification of `destroy` needs `completeR`: `delete` destroys the complete
-object and its virtual base.
+specification of `destroy` needs `heap_objectR`: `delete` destroys the complete
+object and its virtual base, and frees the storage.
 |*)
   cpp.spec "make()" as make_spec with
     (\post{p}[Vptr p] p |-> iostreamR [] 1$m
        {| iostream.gcount_ := 0; iostream.written_ := 0 |}
        {| basic_ios.flags_ := 0; basic_ios.state_ := 0 |} **
-     p |-> completeR "iostream" 1$m ** p |-> heap_token "iostream" iostream_size).
+     p |-> heap_objectR "iostream" iostream_size).
   cpp.spec "destroy(iostream*)" as destroy_spec with
     (\arg{p} "p" (Vptr p)
      \pre{m b} p |-> iostreamR [] 1$m m b
-     \pre p |-> completeR "iostream" 1$m
-     \pre p |-> heap_token "iostream" iostream_size
+     \pre p |-> heap_objectR "iostream" iostream_size
      \post emp).
 
   Lemma make_ok : denoteModule source ** new_spec ** iostream_ctor ** basic_ios_ctor |-- make_spec.
@@ -602,8 +609,7 @@ which the automation normalizes to `p`.
     (\arg{po} "p" (Vptr po)
      \pre{p} [| po = p ,, _base "iostream" "ostream" |]
      \pre{m b} p |-> iostreamR [] 1$m m b
-     \pre p |-> completeR "iostream" 1$m
-     \pre p |-> heap_token "iostream" iostream_size
+     \pre p |-> heap_objectR "iostream" iostream_size
      \post emp).
 
   Lemma destroy_ostream_ok : denoteModule source ** delete_spec ** delete_size_spec **
